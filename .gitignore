@@ -26,3 +26,6 @@ cache*
 **/build.ninja
 __pycache__/
 *.pyc
+
+# test artefacts that are large / machine specific
+tests/golden/

@@ -1,0 +1,41 @@
+{
+ "note": "Baseline of the CURRENT renderer on the stool scene. Report-only metrics (no real-fire reference footage yet); only green_dominant_frac is a physics gate.",
+ "A_original_defaults_cam60_2frames": {
+  "settings": "strength 0.01, sigma_a 1.0, smoke 0.5",
+  "summary": {
+   "flame_area_frac": 0.2182,
+   "white_clip_frac": 0.0,
+   "yellow_clip_frac": 0.1183,
+   "green_dominant_frac": 0.0,
+   "median_duv": 0.0275,
+   "p90_duv": 0.0355,
+   "texture_std": 0.0911
+  }
+ },
+ "B_tuned_cam60_20frames": {
+  "settings": "strength 0.001, sigma_a 0.3, smoke 0.1",
+  "summary": {
+   "flame_px": 90807.5,
+   "flame_area_frac": 0.2313,
+   "white_clip_frac": 0.0,
+   "yellow_clip_frac": 0.4049,
+   "green_dominant_frac": 0.0,
+   "median_duv": 0.0279,
+   "p90_duv": 0.0368,
+   "texture_std": 0.1326
+  }
+ },
+ "C_tuned_cam102_20frames": {
+  "settings": "strength 0.001, sigma_a 0.3, smoke 0.1",
+  "summary": {
+   "flame_px": 96014.0,
+   "flame_area_frac": 0.2445,
+   "white_clip_frac": 0.0,
+   "yellow_clip_frac": 0.5349,
+   "green_dominant_frac": 0.0,
+   "median_duv": 0.0287,
+   "p90_duv": 0.0357,
+   "texture_std": 0.1228
+  }
+ }
+}

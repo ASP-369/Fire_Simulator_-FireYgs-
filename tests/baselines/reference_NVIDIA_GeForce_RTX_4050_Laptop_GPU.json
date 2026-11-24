@@ -1,0 +1,25 @@
+{
+ "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+ "width": 468,
+ "height": 839,
+ "scene": "my_scene",
+ "frame": 150,
+ "camera": 102,
+ "samples_per_ray": 1152,
+ "runs": 3,
+ "fire_pass_median_s": 9.626934864999996,
+ "fire_pass_min_s": 9.580101143000007,
+ "fire_pass_max_s": 9.667249181000003,
+ "peak_gpu_mem_mib": 3821.9,
+ "phases_s": {
+  "coarse_sampling_s": 0.073,
+  "importance_sampling_s": 6.714,
+  "ray_march_s": 2.84
+ },
+ "fire_layer_mean_rgb": [
+  0.22051,
+  0.17924,
+  0.00252
+ ],
+ "mean_transmittance": 0.86916
+}
