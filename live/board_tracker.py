@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 
 BOARD_SQUARES = (7, 5)          # the printed board: 7 x 5 squares, 17 markers (ids 0..16)
-MARKER_RATIO = 0.62             # marker side / square side, measured on the printed board
+MARKER_RATIO = 0.73             # marker side / square side; fitted on a real recording (pose error 13.2 px at 0.62 -> 4.3 px at 0.73)
 DICTIONARY = cv2.aruco.DICT_5X5_50
 
 
@@ -84,6 +84,37 @@ class BoardTracker:
         rms, K, dist, _, _ = cv2.calibrateCamera(obj_pts, img_pts, size, default_K(*size).copy(), np.zeros(5), flags=flags)
         self.K, self.dist = K, dist.reshape(-1)[:5]
         return K, self.dist, float(rms)
+
+
+    def reproj_rms(self, views, K, dist):
+        """RMS reprojection error (px) of charuco views under a given lens model."""
+        tot, n = 0.0, 0
+        for c, i in views:
+            o, im = self.board.matchImagePoints(c, i)
+            o, im = o.reshape(-1, 3).astype(np.float32), im.reshape(-1, 2).astype(np.float32)
+            ok, rv, tv = cv2.solvePnP(o, im, K, dist, flags=cv2.SOLVEPNP_IPPE)
+            rv, tv = cv2.solvePnPRefineLM(o, im, K, dist, rv, tv)
+            pr = cv2.projectPoints(o, rv, tv, K, dist)[0].reshape(-1, 2)
+            tot += float(((pr - im) ** 2).sum())
+            n += len(im)
+        return math.sqrt(tot / max(1, n))
+
+    def calibrate_limited(self, views, image_size=None, hfov_deg=62.0, apply=True):
+        """For recordings with little tilt (the full model is then ill-conditioned: it can put the image centre anywhere):
+        only the focal length and one radial distortion term are free; principal point = image centre."""
+        size = image_size or self.image_size
+        obj_pts, img_pts = [], []
+        for c, i in views:
+            o, im = self.board.matchImagePoints(c, i)
+            obj_pts.append(o.reshape(-1, 3).astype(np.float32))
+            img_pts.append(im.reshape(-1, 2).astype(np.float32))
+        flags = (cv2.CALIB_USE_INTRINSIC_GUESS | cv2.CALIB_FIX_PRINCIPAL_POINT | cv2.CALIB_FIX_ASPECT_RATIO |
+                 cv2.CALIB_ZERO_TANGENT_DIST | cv2.CALIB_FIX_K2 | cv2.CALIB_FIX_K3)
+        rms, K, dist, _, _ = cv2.calibrateCamera(obj_pts, img_pts, size, default_K(*size, hfov_deg).copy(), np.zeros(5), flags=flags)
+        dist = dist.reshape(-1)[:5]
+        if apply:
+            self.K, self.dist = K, dist
+        return K, dist, float(rms)
 
 
 def is_new_view(pose, accepted, min_rot_deg=8.0, min_shift_frac=0.15):

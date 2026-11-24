@@ -24,12 +24,12 @@ def look_at_pose(distance, yaw_deg, pitch_deg, roll_deg=0.0, shift=(0.0, 0.0)):
     return R, t
 
 
-def synth(R, t, K=K_TRUE, noise=0.0, blur=0, occlude=None, seed=0):
+def synth(R, t, K=K_TRUE, noise=0.0, blur=0, occlude=None, seed=0, table=150):
     board = make_board()
     img = board.generateImage((700, 500), marginSize=0, borderBits=1)
     img = cv2.copyMakeBorder(img, PAD, PAD, PAD, PAD, cv2.BORDER_CONSTANT, value=255)
     Hm = K @ np.column_stack([R[:, 0], R[:, 1], t]) @ np.array([[0.01, 0, -PAD * 0.01], [0, 0.01, -PAD * 0.01], [0, 0, 1]])
-    canvas = np.full((H, W), 150, np.uint8)                          # table
+    canvas = np.full((H, W), table, np.uint8)                        # table
     warped = cv2.warpPerspective(img, Hm, (W, H), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
     mask = cv2.warpPerspective(np.full_like(img, 255), Hm, (W, H), flags=cv2.INTER_NEAREST) > 0
     canvas[mask] = warped[mask]
