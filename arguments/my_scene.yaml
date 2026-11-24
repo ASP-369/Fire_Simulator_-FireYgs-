@@ -70,3 +70,12 @@ camera_params:
 strength: 0.001
 sigma_a: 0.3
 smoke_strength: 0.1
+
+# Fire renderer v2 (see rendering/fire_march.py); delete these lines to use the original renderer
+fire_renderer: v2
+fire_steps: 128
+fire_sigma: 2.5
+fire_intensity: 1.0
+fire_wb: 3500
+fire_edge_fade: 0.12
+fire_light_downsample: 4

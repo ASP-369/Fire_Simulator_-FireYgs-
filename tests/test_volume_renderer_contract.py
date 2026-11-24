@@ -9,15 +9,27 @@ import numpy as np
 import pytest
 import torch
 
-from helpers import REFERENCE_RENDERER, render, slab_field
+from helpers import RENDERERS, STRENGTH, render, slab_field
 
-RENDERERS = {"reference": REFERENCE_RENDERER}
 pytestmark = pytest.mark.gpu
 
 
 @pytest.fixture(params=list(RENDERERS))
-def R(request):
-    return RENDERERS[request.param]
+def name(request):
+    return request.param
+
+
+@pytest.fixture
+def R(name):
+    return RENDERERS[name]
+
+
+def reference_keeps_flaw(name, flaw_is_absent):
+    """The frozen reference must STILL show its known flaw; every other renderer must not have it."""
+    if name == "reference":
+        assert not flaw_is_absent, "the reference renderer changed: it no longer shows its documented flaw"
+    else:
+        assert flaw_is_absent
 
 
 def go(R, converter, fuel2temp, device, field, **kw):
@@ -88,27 +100,25 @@ def test_sampling_far_outside_the_box_changes_nothing(R, converter, fuel2temp, d
 
 
 # ---- pre-existing flaws the current renderer is KNOWN to have; they define the work to do -------------------------
-@pytest.mark.target
-@pytest.mark.xfail(strict=True, reason="update_transmittance() drops the last sample's absorption at every batch boundary")
-def test_result_does_not_depend_on_sample_batching(R, converter, fuel2temp, device):
+def test_result_does_not_depend_on_sample_batching(name, R, converter, fuel2temp, device):
+    """Known flaw of the reference: update_transmittance() drops the last sample's absorption at every batch boundary."""
     f = slab_field(32, value=0.7)
     one, T1 = go(R, converter, fuel2temp, device, f, n=800, batch_size=800)
     many, T2 = go(R, converter, fuel2temp, device, f, n=800, batch_size=100)
-    assert torch.allclose(T1, T2, atol=1e-4) and torch.allclose(one, many, rtol=1e-3, atol=1e-6)
+    reference_keeps_flaw(name, torch.allclose(T1, T2, atol=1e-4) and torch.allclose(one, many, rtol=1e-3, atol=1e-6))
 
 
-@pytest.mark.target
-@pytest.mark.xfail(strict=True, reason="density is binary: any voxel with fuel > 0 gets the full sigma_a (volume_utils.py line ~220)")
-def test_opacity_follows_fuel_amount(R, converter, fuel2temp, device):
-    """Thin/sparse fuel must be more transparent than dense fuel (continuous density, not a binary switch)."""
+def test_opacity_follows_fuel_amount(name, R, converter, fuel2temp, device):
+    """Thin fuel must be more transparent than dense fuel. Known flaw of the reference: density is binary
+    (any voxel with fuel > 0 gets the full sigma_a, volume_utils.py line ~220)."""
     _, T_thin = go(R, converter, fuel2temp, device, slab_field(64, value=0.05))
     _, T_dense = go(R, converter, fuel2temp, device, slab_field(64, value=1.0))
-    assert T_thin.mean().item() > T_dense.mean().item() + 0.05
+    reference_keeps_flaw(name, T_thin.mean().item() > T_dense.mean().item() + 0.05)
 
 
 @pytest.mark.parametrize("fuel", [0.5, 0.7, 0.9])
-def test_flame_hue_obeys_blackbody_ordering(R, converter, fuel2temp, device, fuel):
+def test_flame_hue_obeys_blackbody_ordering(name, R, converter, fuel2temp, device, fuel):
     """Thermal emission below ~6500 K is red >= green >= blue. Green beating red is not fire."""
-    rgb, _ = go(R, converter, fuel2temp, device, slab_field(64, value=fuel), strength=0.01)
+    rgb, _ = go(R, converter, fuel2temp, device, slab_field(64, value=fuel), strength=STRENGTH[name])
     r, g, b = (rgb[..., i].mean().item() for i in range(3))
     assert r >= g - 1e-3 and g >= b - 1e-3, f"R={r:.3f} G={g:.3f} B={b:.3f}"

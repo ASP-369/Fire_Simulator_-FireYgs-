@@ -242,8 +242,22 @@ def render_fire(viewpoint_camera, pc : GaussianModel, pipe, bg_color : torch.Ten
     args.strength = getattr(args, 'strength', 0.01)
     args.smoke_strength = getattr(args, 'smoke_strength', 0.5)
 
+    # Optional v2 renderer (config `fire_renderer: v2`): fixed steps inside the fire box, emission-absorption compositing.
+    # About 40x faster and no flat-yellow saturation; see rendering/fire_march.py and tests/. Default stays the original.
+    use_v2 = getattr(args, 'fire_renderer', 'v1') == 'v2'
+    if use_v2:
+        from rendering.fire_march import march_fire
+        fire_hw3, transmittance = march_fire(
+            rays_o, rays_d, query_tensor, args.bounding_box, temp2rgb_converter, fuel2temp, near, far,
+            plane_depth.reshape(H, W), n_steps=int(getattr(args, 'fire_steps', 128)),
+            sigma_a=float(getattr(args, 'fire_sigma', 2.5)), intensity=float(getattr(args, 'fire_intensity', 1.0)),
+            scale_ratio=scale_ratio, wb_kelvin=float(getattr(args, 'fire_wb', 3500.0)),
+            smoke_strength=float(getattr(args, 'fire_smoke', 0.0)), exposure=0.8,
+            edge_fade=float(getattr(args, 'fire_edge_fade', 0.12)))
+        fire_image = fire_hw3.permute(2, 0, 1)
+
     # Ray-march fire in W strips to limit VRAM
-    for start in range(0, W, W_batch_size):
+    for start in (() if use_v2 else range(0, W, W_batch_size)):
         end = min(start + W_batch_size, W)
         rays_d_batch = rays_d[:, start:end, :]
         rays_o_batch = rays_o[:, start:end, :]
@@ -338,6 +352,14 @@ def render_fire(viewpoint_camera, pc : GaussianModel, pipe, bg_color : torch.Ten
             light_coords = min_bound + (grid_coords.float() + 0.5) * voxel_size
             # Specular: batched Phong over voxel lights (phong_illumination), not full N×M light–surface pairing.
 
+            # Optional (config `fire_light_downsample`, default 1 = original behaviour): the fire lighting is smooth, so
+            # evaluate it on every N-th pixel in each direction and upsample bilinearly. The per-pixel Python loop below
+            # was the dominant cost of a frame once the fire itself was fast.
+            ds = max(1, int(getattr(args, 'fire_light_downsample', 1)))
+            H0, W0 = viewpoint_camera.image_height, viewpoint_camera.image_width
+            if ds > 1:
+                sub = lambda t: t.reshape(H0, W0, 3)[::ds, ::ds].reshape(-1, 3)
+                point_cloud_w, rendered_global_normal_flat, wo_all = sub(point_cloud_w), sub(rendered_global_normal_flat), sub(wo_all)
             HW = point_cloud_w.shape[0]
             spec_intensity = float(args.spec_intensity)
             spec_batch_size = 1024
@@ -374,8 +396,11 @@ def render_fire(viewpoint_camera, pc : GaussianModel, pipe, bg_color : torch.Ten
                 spec_XYZ[start:end] = batch_XYZ
 
             spec_color = temp2rgb_converter.XYZ2RGB(spec_XYZ * spec_intensity)
-            phong_map = spec_color.view(viewpoint_camera.image_height, viewpoint_camera.image_width, 3)
-            phong_map = phong_map.permute(2, 0, 1)
+            if ds > 1:
+                phong_map = spec_color.view(len(range(0, H0, ds)), len(range(0, W0, ds)), 3).permute(2, 0, 1)
+                phong_map = F.interpolate(phong_map[None], size=(H0, W0), mode='bilinear', align_corners=False)[0]
+            else:
+                phong_map = spec_color.view(H0, W0, 3).permute(2, 0, 1)
             rendered_image += phong_map * transmittance.permute(2, 0, 1)
 
     end_fire = time.perf_counter()

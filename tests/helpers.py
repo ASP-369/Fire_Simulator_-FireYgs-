@@ -9,6 +9,26 @@ import torch
 from rendering.volume_utils import render_image_fire_smoke as REFERENCE_RENDERER
 
 
+from rendering.fire_march import march_fire  # noqa: E402
+
+
+def v2_renderer(rays_o, rays_d, num_samples, t_vals, query_tensor, temp_converter, batch_size=0, strength=1.0,
+                sigma_a=1.0, is_norm_samples=True, args=None, depth_map=None, debug_mask=False, scale_ratio=0.12,
+                smoke_color=None, threshold=0.6, smoke_strengh=0.0, exposure=1.0, render_smoke=True,
+                fuel2temp=None, color_field=None):
+    """Adapter giving march_fire the reference signature. `strength` is the v2 intensity (peak flame radiance)."""
+    H, W = rays_o.shape[:2]
+    depth = None if depth_map is None else depth_map.reshape(H, W)
+    return march_fire(rays_o, rays_d, query_tensor, args.bounding_box, temp_converter, fuel2temp,
+                      float(t_vals[..., 0].min()), float(t_vals[..., -1].max()), depth, n_steps=128,
+                      sigma_a=sigma_a, intensity=strength, scale_ratio=scale_ratio, exposure=exposure, tonemap=render_smoke)
+
+
+RENDERERS = {"reference": REFERENCE_RENDERER, "v2": v2_renderer}
+# a sensible 'strength' per renderer for tests that look at colour (reference: calibrated by hand, v2: peak radiance)
+STRENGTH = {"reference": 0.01, "v2": 1.0}
+
+
 def make_args(bmin=(-1.0, -1.0, -1.0), bmax=(1.0, 1.0, 1.0)):
     return SimpleNamespace(bounding_box={"min": list(bmin), "max": list(bmax)}, dual_smoke=False)
 
