@@ -254,18 +254,3 @@ This project builds upon several excellent works:
 - [Segment Anything (SAM)](https://github.com/facebookresearch/segment-anything)
 - [SAGA](https://github.com/Jumpat/SegAnyGAussians)
 
-## License
-
-This project is licensed under the terms in [LICENSE.md](LICENSE.md).
-
-## Citation
-
-```bibtex
-@InProceedings{shen2026fierygs,
-  title = {FieryGS: In-the-Wild Fire Synthesis with Physics-Integrated Gaussian Splatting},
-  author = {Qianfan Shen and Ningxiao Tao and Qiyu Dai and Tianle Chen and Minghan Qin and Yongjie Zhang and Mengyu Chu and Wenzheng Chen and Baoquan Chen},
-  booktitle = {The Fourteenth International Conference on Learning Representations},
-  year = {2026},
-  url = {https://openreview.net/forum?id=ziKFH7whvy}
-}
-```
