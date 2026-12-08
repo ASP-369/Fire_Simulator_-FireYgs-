@@ -75,6 +75,24 @@ python run_MR.py --scenes firewoods_sand_dark --factors 2 --gpu_id 0
 
 This runs all 10 steps automatically. You can also run each step individually as described below.
 
+### Fast mode: one object, video to fire video in ~7–10 minutes
+
+`fast_fire.py` skips the per-part segmentation and material stages (steps 2–8). Instead, SAM marks one object in about 12 views, the Gaussians vote on which belong to it, and that object becomes wood fuel. It uses shorter settings throughout: 80 frames, 3,000 training iterations and the v2 fire renderer.
+
+```bash
+python fast_fire.py --video my_video.mp4 --scene my_scene --object chair
+# pick the object yourself (fractions of the width/height of training view 0):
+python fast_fire.py --video my_video.mp4 --scene my_scene --object chair --point 0.42 0.74 --point_view 0
+# re-run from a later step, e.g. after changing a flame setting:
+python fast_fire.py --scene my_scene --from_step simulate --set fire_sigma=3.0
+```
+
+Without `--point`, the object is the point all cameras look at, so film a slow orbit around it. The output is `output/<scene>/<scene>_fire.mp4`. The object masks are shown in `output/<scene>/fast_select/sam_views.jpg`, and per-step timings are in `output/<scene>/fast_fire_report.json`. On Windows, frames and COLMAP run on Windows and the GPU steps run in WSL (`--wsl_distro`, `--venv`, `--colmap`).
+
+Measured on an RTX 4050 Laptop GPU (6 GB) with a 46 s 4K phone video: frames 0.3 min, COLMAP 0.8, training 2.4, object/fuel 1.1, simulation 1.4, render 1.0. That is about 7 min in total.
+
+**Fallback:** if the run isn't finished after `--fallback_after` seconds (default 600), `fallback_video.py` starts in parallel and makes an AI-generated flame video from one frame of the input in `output/<scene>/fallback/`. With `GEMINI_API_KEY` in `.env` it uses Google's Veo for image-to-video. If Veo isn't available to the key, a Gemini image model paints three fire stages and the script animates them locally with flicker and heat shimmer. With only `OPENAI_API_KEY` it uses `gpt-image-2` for the same stages method, because OpenAI's video models were shut down in September 2026. Gemini image and video generation need a paid-tier key, with billing enabled in AI Studio. It can also be run on its own: `python fallback_video.py --video my_video.mp4 --object chair --out fire.mp4`.
+
 ---
 
 ## Step-by-Step Pipeline

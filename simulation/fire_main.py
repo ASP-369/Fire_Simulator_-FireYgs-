@@ -729,7 +729,36 @@ class FireSolver:
                 self.wood_temperature[i, j, k] = self.T_max_wood if self.inside_fire_my_scene(i, j, k) else self.T_air_wood
         else:
             print("Unknown scene: ", self.scene)
-        
+
+    @ti.kernel
+    def init_wood_sphere(self, cx: real, cy: real, cz: real, r: real):
+        # Ignite a sphere (centre/radius in voxel units); flames then spread through the fuel by conduction (beta).
+        for i, j, k in self.occupancy:
+            if self.is_boundary(i, j, k):
+                self.occupancy_static[i, j, k] = 0.0
+        for i, j, k in self.wood_temperature:
+            d2 = (i - cx) ** 2 + (j - cy) ** 2 + (k - cz) ** 2
+            inside = d2 < r * r and not self.is_boundary(i, j, k)
+            self.wood_temperature[i, j, k] = self.T_max_wood if inside else self.T_air_wood
+
+    def init_ignition(self):
+        """Use the YAML `ignition: {center: [x, y, z], radius: r}` (world units) if given, else the per-scene rule."""
+        ign = getattr(self.args, 'ignition', None)
+        if not ign:
+            self.init_wood()
+            return
+        bb_min = np.asarray(self.args.bounding_box['min'], dtype=np.float64)
+        vs = float(self.args.voxel_grid['voxel_size'])
+        c = (np.asarray(ign['center'], dtype=np.float64) - bb_min) / vs
+        r = float(ign['radius']) / vs
+        self.init_wood_sphere(c[0], c[1], c[2], r)
+        fuel = self.occupancy.to_numpy() > 0
+        ii, jj, kk = np.ogrid[:self.resx, :self.resy, :self.resz]
+        lit = int((fuel & (((ii - c[0]) ** 2 + (jj - c[1]) ** 2 + (kk - c[2]) ** 2) < r * r)).sum())
+        print(f"Ignition sphere at voxel ({c[0]:.1f}, {c[1]:.1f}, {c[2]:.1f}), radius {r:.1f} voxels: {lit} fuel voxels lit")
+        if lit == 0:
+            print("WARNING: the ignition sphere touches no fuel voxels, so nothing will burn. Move it onto a burnable object.")
+
     def init_output(self):
         os.makedirs(self._data_dir, exist_ok=True)
         os.makedirs(os.path.join(self._data_dir, "slice"), exist_ok=True)
@@ -778,7 +807,7 @@ class FireSolver:
         """Main loop: timestep, slice PNGs, optional NPZ/VTI dumps"""
         self.init_output()
         self.reset()
-        self.init_wood()
+        self.init_ignition()
         slice_imgs = []
 
         for count in tqdm(range(self.sim_frames), ncols=60):

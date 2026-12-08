@@ -93,12 +93,11 @@ def map_points_to_voxels_materials(points, min_coords, opacities, grid_size, vox
                           (indices[:, 2] >= 0) & (indices[:, 2] < voxel_grid.size(2))
     valid_indices = indices[valid_indices_mask]
 
-    for i in range(len(valid_indices)):
-        x, y, z = valid_indices[i]
-        material_value = materials[valid_indices_mask][i]  # Get the material value for the corresponding point
-        # Mark the corresponding position in the voxel grid with this material value
-        material_grid[x, y, z] = material_value + 1
-        voxel_grid[x, y, z] = 1
+    # Vectorised (was a Python loop over every point that re-masked `materials` each time: ~9.5 min per scene).
+    vi = valid_indices.to(voxel_grid.device)
+    mats = materials.reshape(-1)[valid_indices_mask].to(material_grid.device).long()
+    material_grid[vi[:, 0], vi[:, 1], vi[:, 2]] = mats + 1
+    voxel_grid[vi[:, 0], vi[:, 1], vi[:, 2]] = 1
 
     # H, W, D = voxel_grid.shape
     # valid = (

@@ -1,0 +1,54 @@
+# Template for fast mode (fast_fire.py). fast_fire.py copies it to output/<scene>/fast_fire.yaml, fills in
+# the scene name and paths, and fast_select_object.py adds bounding_box / voxel_grid / ignition / render_camera.
+# Anything set here can be overridden per run with: python fast_fire.py ... --set key=value
+x_rotation: 0
+is_render_360: False
+time_freez: False
+
+# Combustion (wood)
+T_white: 12000
+T_max: 1440
+T_air: 273
+k: 0.3
+burn_rate: 0.045
+beta: 50
+alpha: 120
+epsilon: 5
+sim_frames: 160
+save_npz: True
+save_vti: False
+
+# Rendering: fixed training camera (picked automatically), every 2nd simulated frame
+render_smoke: True
+darkness: 1.0
+add_sepc_light: True
+use_perturb: True
+spec_intensity: 1e-7
+render_single: False
+render_frame: 0
+render_stride: 2
+video_fps: 20
+camera_params:
+  radius: 3
+  azimuth_start: 0
+  azimuth_end: 70
+  elevation: 0
+  x_offset: 0.0
+  y_offset: 0.0
+  z_offset: 0.0
+  look_up_point: [0.0, 0.0, 0.0]
+
+# Fire renderer v2 (rendering/fire_march.py). v2 clips rays to the fire box and scene depth, so near/far only need
+# to bracket the scene; fast-mode scenes are not unit-scaled, so keep the range wide.
+near: 0.01
+far: 10000
+strength: 0.001
+sigma_a: 0.3
+smoke_strength: 0.1
+fire_renderer: v2
+fire_steps: 128
+fire_sigma: 2.5
+fire_intensity: 1.0
+fire_wb: 3500
+fire_edge_fade: 0.12
+fire_light_downsample: 4

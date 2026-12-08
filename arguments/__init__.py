@@ -58,6 +58,7 @@ class ModelParams(ParamGroup):
         self.data_device = "cuda"
         self.eval = False
         self.x_rotation = 0
+        self.auto_up = False  # fast mode: rotate the scene so the cameras' mean up is +z
 
         self.need_features = False
         self.need_masks = False

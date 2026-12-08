@@ -134,6 +134,31 @@ def rotate_poses_and_transform(poses, transform, rotation_angle_x_deg=0, rotatio
 
     return rotated_poses, rotated_transform
 
+def align_up_to_z(poses, transform):
+    """Rotate the scene so the cameras' mean up direction becomes +z (the fire simulator's up axis).
+
+    Phone videos are filmed upright, so the mean of the cameras' up vectors (-y in the COLMAP/OpenCV camera
+    convention) is a good estimate of gravity. Used by fast mode (`--auto_up`); off by default.
+    """
+    up = -poses[:, :3, 1].mean(0)
+    up = up / np.linalg.norm(up)
+    z = np.array([0.0, 0.0, 1.0])
+    v, c = np.cross(up, z), float(up @ z)
+    if np.linalg.norm(v) < 1e-8:
+        rot = np.eye(3) if c > 0 else np.diag([1.0, -1.0, -1.0])
+    else:
+        vx = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+        rot = np.eye(3) + vx + vx @ vx / (1 + c)
+    print(f"auto_up: camera up {np.round(up, 3)} -> +z ({np.degrees(np.arccos(np.clip(c, -1, 1))):.1f} deg)")
+    out = np.copy(poses)
+    out[:, :3, :3] = rot @ poses[:, :3, :3]
+    out[:, :3, 3] = (rot @ poses[:, :3, 3].T).T
+    t = np.copy(transform)
+    t[:3, :3] = rot @ transform[:3, :3]
+    t[:3, 3] = rot @ transform[:3, 3]
+    return out, t
+
+
 class CameraInfo(NamedTuple):
     uid: int
     R: np.array
@@ -298,7 +323,7 @@ def storePly(path, xyz, rgb):
     ply_data = PlyData([vertex_element])
     ply_data.write(path)
 
-def readColmapSceneInfo(path, images, eval, llffhold=8, need_features=False, need_masks=False, sample_rate = 1.0, allow_principle_point_shift = False, replica=False, x_rotation=0, y_rotation=0):
+def readColmapSceneInfo(path, images, eval, llffhold=8, need_features=False, need_masks=False, sample_rate = 1.0, allow_principle_point_shift = False, replica=False, x_rotation=0, y_rotation=0, auto_up=False):
         # try:
     cameras_extrinsic_file = os.path.join(path, "sparse/0", "images.bin")
     cameras_intrinsic_file = os.path.join(path, "sparse/0", "cameras.bin")
@@ -421,6 +446,8 @@ def readColmapSceneInfo(path, images, eval, llffhold=8, need_features=False, nee
     # c2ws, transform = rotate_poses_and_transform(c2ws, transform, x_rotation, 5)
     # chair_mul
     c2ws, transform = rotate_poses_and_transform(c2ws, transform, x_rotation, 4)
+    if auto_up:
+        c2ws, transform = align_up_to_z(c2ws, transform)
     # others
     # c2ws, transform = rotate_poses_and_transform(c2ws, transform, x_rotation)
     print(transform)
